@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Ultimate Offline AI Assistant</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        #output { margin-top: 20px; white-space: pre-line; }
+        button { padding: 10px 20px; font-size: 18px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <h1>Ultimate Offline AI Assistant</h1>
+    <button id="start-btn">🎤 Talk</button>
+    <p id="output"></p>
+
+    <script>
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const startBtn = document.getElementById('start-btn');
+        const output = document.getElementById('output');
+
+        let userName = "";
+        let chatHistory = [];
+        let notes = [];
+        let reminders = [];
+
+        // Expanded app list
+        const apps = {
+            "whatsapp": "com.whatsapp",
+            "facebook": "com.facebook.katana",
+            "instagram": "com.instagram.android",
+            "youtube": "com.google.android.youtube",
+            "chrome": "com.android.chrome",
+            "gmail": "com.google.android.gm",
+            "maps": "com.google.android.apps.maps",
+            "twitter": "com.twitter.android",
+            "tiktok": "com.zhiliaoapp.musically",
+            "snapchat": "com.snapchat.android",
+            "gallery": "com.android.gallery3d",
+            "settings": "android.settings.SETTINGS",
+            "files": "com.android.documentsui",
+            "calculator": "com.android.calculator2",
+            "calendar": "com.google.android.calendar",
+            "clock": "com.android.deskclock",
+            "contacts": "com.android.contacts",
+            "music": "com.google.android.music"
+        };
+
+        if (!SpeechRecognition) {
+            startBtn.addEventListener('click', () => {
+                output.textContent = "⚠️ Voice commands only work in Chrome. Please open this page in Chrome.";
+            });
+        } else {
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'en-US';
+
+            startBtn.addEventListener('click', () => recognition.start());
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript.toLowerCase().trim();
+                addToHistory(`You: ${transcript}`);
+
+                if (transcript.includes("my name is")) {
+                    userName = transcript.replace("my name is", "").trim();
+                    speak(`Nice to meet you, ${userName}`);
+                    addToHistory(`Assistant: Nice to meet you, ${userName}`);
+                } else if (transcript.includes("hello")) {
+                    if(userName) speak(`Hello ${userName}! How can I help you today?`);
+                    else speak("Hello! What's your name?");
+                } else if (transcript.includes("time")) {
+                    const now = new Date();
+                    const timeMsg = `The time is ${now.toLocaleTimeString()}`;
+                    speak(timeMsg);
+                    addToHistory(`Assistant: ${timeMsg}`);
+                } else if (transcript.includes("joke")) {
+                    const joke = "Why did the computer go to the doctor? Because it caught a virus!";
+                    speak(joke);
+                    addToHistory(`Assistant: ${joke}`);
+                } else if (transcript.startsWith("open ")) {
+                    const appName = transcript.replace("open ", "").trim();
+                    openApp(appName);
+                } else if (transcript.startsWith("note ")) {
+                    const noteText = transcript.replace("note ", "").trim();
+                    notes.push(noteText);
+                    speak(`Note saved: ${noteText}`);
+                    addToHistory(`Assistant: Note saved: ${noteText}`);
+                } else if (transcript === "show notes") {
+                    if(notes.length === 0) speak("No notes found.");
+                    else speak("Here are your notes.");
+                    output.textContent = "Notes:\n" + notes.join("\n");
+                } else if (transcript.startsWith("remind me ")) {
+                    const reminderText = transcript.replace("remind me ", "").trim();
+                    reminders.push(reminderText);
+                    speak(`Reminder set: ${reminderText}`);
+                    addToHistory(`Assistant: Reminder set: ${reminderText}`);
+                } else if (transcript === "show reminders") {
+                    if(reminders.length === 0) speak("No reminders found.");
+                    else speak("Here are your reminders.");
+                    output.textContent = "Reminders:\n" + reminders.join("\n");
+                } else if (transcript.startsWith("what is ")) {
+                    handleMath(transcript.replace("what is ", "").trim());
+                } else if (transcript.startsWith("search ")) {
+                    const query = transcript.replace("search ", "").trim();
+                    speak(`Searching for ${query}`);
+                    window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, "_blank");
+                    addToHistory(`Assistant: Searching for ${query}`);
+                } else if (transcript === "show history") {
+                    speak("Here is your chat history");
+                    output.textContent = chatHistory.join("\n");
+                } else {
+                    speak("Sorry, I don't know that command.");
+                    addToHistory("Assistant: Sorry, I don't know that command.");
+                }
+            };
+        }
+
+        function openApp(appName) {
+            if (!apps[appName]) {
+                speak(`I don't know that app or it is not installed: ${appName}`);
+                addToHistory(`Assistant: Unknown app ${appName}`);
+                return;
+            }
+            speak(`Opening ${appName}`);
+            addToHistory(`Assistant: Opening ${appName}`);
+            const packageName = apps[appName];
+
+            if (packageName.includes("intent.action")) window.open(`intent://#Intent;action=${packageName};end`, "_blank");
+            else window.open(`intent://#Intent;package=${packageName};end`, "_blank");
+        }
+
+        function handleMath(expression) {
+            try {
+                const sanitized = expression.replace(/[^0-9+\-*/(). ]/g,"");
+                const result = eval(sanitized);
+                speak(`The answer is ${result}`);
+                addToHistory(`Assistant: The answer is ${result}`);
+            } catch {
+                speak("Sorry, I can't calculate that.");
+                addToHistory(`Assistant: Can't calculate`);
+            }
+        }
+
+        function speak(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            speechSynthesis.speak(utterance);
+        }
+
+        function addToHistory(text) {
+            chatHistory.push(text);
+            if (chatHistory.length > 10) chatHistory.shift();
+            output.textContent = chatHistory.join("\n");
+        }
+    </script>
+</body>
+</html>
